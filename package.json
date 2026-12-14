@@ -1,0 +1,11 @@
+{
+  "name": "lead-book",
+  "version": "1.0.0",
+  "description": "Every lead, where it came from, and what it is worth.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Mandie Wheeler (https://optimaloperations.ie)",
+  "scripts": {
+    "test": "node --test"
+  }
+}

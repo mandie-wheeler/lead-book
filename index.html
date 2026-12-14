@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lead Book | Where is my business actually coming from?</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --sage:#588d73; --teal:#22878d; --rose:#c46d79; --mint:#e9f1e7; --cream:#efe7da; --ink:#23302b; --muted:#5c6b64; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:'Josefin Sans', system-ui, sans-serif; background:var(--cream); color:var(--ink); }
+    header, main { max-width:1100px; margin:0 auto; padding:0 20px; }
+    header { padding-top:36px; }
+    h1 { margin:.2em 0; font-size:2rem; }
+    .sub { color:var(--muted); margin:0 0 20px; }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; }
+    .tile { background:#fff; border-radius:14px; padding:18px; box-shadow:0 6px 20px rgba(35,48,43,.06); }
+    .tile .label { color:var(--muted); font-size:.85rem; text-transform:uppercase; letter-spacing:.06em; }
+    .tile .value { font-size:1.6rem; font-weight:700; margin-top:6px; }
+    .tile .value small { font-size:.9rem; font-weight:400; color:var(--muted); display:block; }
+    section { margin-top:28px; }
+    h2 { font-size:1.2rem; margin:0 0 10px; }
+    .bars .row { display:grid; grid-template-columns:170px 1fr 70px; align-items:center; gap:10px; margin:6px 0; }
+    .bars .track { background:var(--mint); border-radius:99px; height:12px; overflow:hidden; }
+    .bars .fill { background:var(--sage); height:100%; }
+    table { width:100%; border-collapse:collapse; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 6px 20px rgba(35,48,43,.06); }
+    th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--mint); font-size:.95rem; }
+    th { background:var(--mint); font-weight:600; }
+    .status { padding:3px 10px; border-radius:99px; font-size:.8rem; white-space:nowrap; }
+    .s-open { background:#e4eef6; } .s-proposal { background:#f6ecd8; } .s-won { background:#dcefe3; } .s-lost { background:#f4dfe2; } .s-parked { background:#eee; }
+    form { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; background:#fff; padding:16px; border-radius:14px; }
+    input, select, button { font:inherit; padding:9px 10px; border:1px solid #cfd8d2; border-radius:10px; background:#fff; }
+    button { background:var(--teal); color:#fff; border:0; cursor:pointer; font-weight:600; }
+    button.link { background:none; color:var(--teal); padding:0; border:0; text-decoration:underline; }
+    .note { color:var(--muted); font-size:.85rem; margin:8px 0 40px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Lead Book</h1>
+    <p class="sub">Every lead, where it came from, and what it's worth. The sample below is made up; add your own and it stays in your browser.</p>
+  </header>
+
+  <main>
+    <div class="tiles" id="tiles"></div>
+
+    <section>
+      <h2>Where leads come from</h2>
+      <div class="bars" id="sources"></div>
+    </section>
+
+    <section>
+      <h2>Which sources actually win work</h2>
+      <div class="bars" id="wins"></div>
+    </section>
+
+    <section>
+      <h2>Add a lead</h2>
+      <form id="add">
+        <input name="name" placeholder="Name" required>
+        <input name="company" placeholder="Company">
+        <select name="source" required>
+          <option value="">Source</option>
+          <option>Referral</option><option>LinkedIn</option><option>Website</option>
+          <option>Facebook group</option><option>Networking event</option><option>Reddit</option><option>Email</option>
+        </select>
+        <input name="service" placeholder="Service">
+        <select name="status">
+          <option>Open</option><option>Proposal sent</option><option>Won (active)</option><option>Won (past)</option><option>Lost</option><option>Parked</option>
+        </select>
+        <input name="amount" type="number" min="0" step="1" placeholder="Value">
+        <select name="currency"><option>EUR</option><option>GBP</option><option>USD</option></select>
+        <select name="per"><option value="one-off">One-off</option><option value="monthly">Monthly</option></select>
+        <input name="next" placeholder="Next step">
+        <button type="submit">Add lead</button>
+      </form>
+      <p class="note">Rule from the real thing: a lead only counts as Won when the deposit is paid. A verbal yes stays at Proposal sent. <button class="link" id="reset" type="button">Reset to sample data</button></p>
+    </section>
+
+    <section>
+      <h2>All leads</h2>
+      <table>
+        <thead><tr><th>Name</th><th>Source</th><th>Service</th><th>Status</th><th>Value</th><th>Next step</th><th>First contact</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+    <p class="note">Built by <a href="https://www.linkedin.com/in/mandie-wheeler/">Mandie Wheeler</a>, <a href="https://optimaloperations.ie">Optimal Operations</a>.</p>
+  </main>
+
+  <script type="module">
+    import { SAMPLE_LEADS } from './sample-leads.js';
+    import { summarise, bySource, winRateBySource, formatMoney } from './lead-book.js';
+
+    const KEY = 'lead-book-demo';
+    const load = () => JSON.parse(localStorage.getItem(KEY) || 'null') || structuredClone(SAMPLE_LEADS);
+    const save = (leads) => localStorage.setItem(KEY, JSON.stringify(leads));
+    let leads = load();
+
+    const statusClass = (s) => s.startsWith('Won') ? 's-won' : s === 'Proposal sent' ? 's-proposal' : s === 'Lost' ? 's-lost' : s === 'Parked' ? 's-parked' : 's-open';
+    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+    function bars(container, rows, suffix = '') {
+      const max = Math.max(1, ...rows.map((r) => r.value));
+      container.innerHTML = rows.map((r) => `
+        <div class="row"><span>${esc(r.label)}</span>
+        <div class="track"><div class="fill" style="width:${(r.value / max) * 100}%"></div></div>
+        <span>${r.display ?? r.value}${suffix}</span></div>`).join('');
+    }
+
+    function render() {
+      const s = summarise(leads);
+      const pipeline = Object.entries(s.pipeline).map(([cur, v]) => formatMoney(v, cur)).join(' + ') || 'None';
+      const recurring = Object.entries(s.monthlyRecurring).map(([cur, v]) => formatMoney(v, cur)).join(' + ') || 'None';
+      document.getElementById('tiles').innerHTML = `
+        <div class="tile"><div class="label">Leads</div><div class="value">${s.total}<small>${s.open} still open</small></div></div>
+        <div class="tile"><div class="label">Open pipeline</div><div class="value">${pipeline}<small>quotes and estimates not yet won or lost</small></div></div>
+        <div class="tile"><div class="label">Monthly recurring</div><div class="value">${recurring}<small>from active retainers</small></div></div>
+        <div class="tile"><div class="label">Win rate</div><div class="value">${s.winRate}%<small>of leads that reached a decision</small></div></div>`;
+
+      bars(document.getElementById('sources'), bySource(leads));
+      bars(document.getElementById('wins'), winRateBySource(leads).map((r) => ({ label: r.label, value: r.rate, display: `${r.rate}%` })));
+
+      document.getElementById('rows').innerHTML = leads
+        .slice()
+        .sort((a, b) => b.firstContact.localeCompare(a.firstContact))
+        .map((l) => `<tr>
+          <td><strong>${esc(l.name)}</strong><br><span class="note">${esc(l.company)}</span></td>
+          <td>${esc(l.source)}</td><td>${esc(l.service)}</td>
+          <td><span class="status ${statusClass(l.status)}">${esc(l.status)}</span></td>
+          <td>${l.amount ? formatMoney(l.amount, l.currency) + (l.per === 'monthly' ? ' a month' : '') : ''}</td>
+          <td>${esc(l.next)}</td><td>${esc(l.firstContact)}</td></tr>`).join('');
+    }
+
+    document.getElementById('add').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const f = Object.fromEntries(new FormData(event.target));
+      leads.push({ ...f, amount: Number(f.amount) || 0, firstContact: new Date().toISOString().slice(0, 10) });
+      save(leads);
+      event.target.reset();
+      render();
+    });
+
+    document.getElementById('reset').addEventListener('click', () => {
+      localStorage.removeItem(KEY);
+      leads = load();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
